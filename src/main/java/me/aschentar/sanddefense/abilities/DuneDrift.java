@@ -1,13 +1,13 @@
 package me.aschentar.sanddefense.abilities;
 
 import com.projectkorra.projectkorra.GeneralMethods;
-import com.projectkorra.projectkorra.ProjectKorra;
 import com.projectkorra.projectkorra.ability.AddonAbility;
 import com.projectkorra.projectkorra.ability.SandAbility;
 import com.projectkorra.projectkorra.attribute.Attribute;
 import com.projectkorra.projectkorra.configuration.ConfigManager;
 import com.projectkorra.projectkorra.region.RegionProtection;
-import org.bukkit.Bukkit;
+import me.aschentar.sanddefense.SandConfig;
+import me.aschentar.sanddefense.SandDefenseAddon;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -24,60 +24,50 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class DuneDrift extends SandAbility implements AddonAbility {
 
     private enum Mode {
         DASH,
-        SURF
+        SURF,
+        FINISHING
     }
 
     private static final BlockData SAND_BLOCK_DATA = Material.SAND.createBlockData();
     private static final BlockData RED_SAND_BLOCK_DATA = Material.RED_SAND.createBlockData();
 
-    private static final double DASH_MIN_VERTICAL = 0.32;
-    private static final double RAY_START_OFFSET = 0.6;
-    private static final double RAY_LENGTH = 3.6;
-    private static final double MAX_STEP_UP = 1.1;
-    private static final int TRAIL_LIFETIME = 12;
-    private static final int MAX_TRAIL_BLOCKS = 28;
-
-    private static final Set<Material> SAND_MATERIALS = EnumSet.of(
-            Material.SAND,
-            Material.RED_SAND,
-            Material.SUSPICIOUS_SAND,
-            Material.SANDSTONE,
-            Material.RED_SANDSTONE,
-            Material.CHISELED_SANDSTONE,
-            Material.SMOOTH_SANDSTONE,
-            Material.CHISELED_RED_SANDSTONE,
-            Material.SMOOTH_RED_SANDSTONE,
-            Material.CUT_SANDSTONE,
-            Material.CUT_RED_SANDSTONE
-    );
 
     @Attribute(Attribute.COOLDOWN)
-    private long cooldown = 6000;
+    private long cooldown;
 
     @Attribute(Attribute.DURATION)
-    private long duration = 6000;
+    private long duration;
 
     @Attribute(Attribute.SPEED)
-    private double surfSpeed = 0.5;
+    private double surfSpeed;
 
     @Attribute("DashForce")
-    private double dashForce = 2.1;
+    private double dashForce;
 
     @Attribute(Attribute.HEIGHT)
-    private double hoverHeight = 0.5;
+    private double hoverHeight;
 
-    private int offSandTicks = 6;
-    private boolean requireSneak = false;
+    private int offSandTicks;
+    private boolean requireSneak;
+    private double dashMinVertical;
+    private int dashTicks;
+    private double rayStartOffset;
+    private double rayLength;
+    private double maxStepUp;
+    private double sandReach;
+    private int trailLifetime;
+    private int maxTrailBlocks;
+    private int dashTrailPerTick;
+    private int surfTrailPerTick;
+    private boolean cooldownAdded = false;
 
     private Mode currentMode;
     private int dashTicksRemaining;
@@ -130,10 +120,13 @@ public final class DuneDrift extends SandAbility implements AddonAbility {
 
         DuneDrift runningAbility = getAbility(player, DuneDrift.class);
         if (runningAbility != null) {
+            if (runningAbility.currentMode == Mode.FINISHING) {
+                return;
+            }
             if (isClick && runningAbility.currentMode == Mode.SURF) {
                 runningAbility.triggerDashFromSurf();
             } else if (!isClick && runningAbility.currentMode == Mode.SURF && !runningAbility.requireSneak) {
-                runningAbility.remove();
+                runningAbility.finish();
             }
             return;
         }
@@ -161,28 +154,38 @@ public final class DuneDrift extends SandAbility implements AddonAbility {
     }
 
     private void setFields() {
-        String path = "ExtraAbilities." + getName() + ".";
-        this.cooldown = ConfigManager.defaultConfig.get().getLong(path + "Cooldown", this.cooldown);
-        this.duration = ConfigManager.defaultConfig.get().getLong(path + "Duration", this.duration);
-        this.surfSpeed = ConfigManager.defaultConfig.get().getDouble(path + "SurfSpeed", this.surfSpeed);
-        this.dashForce = ConfigManager.defaultConfig.get().getDouble(path + "DashForce", this.dashForce);
-        this.hoverHeight = ConfigManager.defaultConfig.get().getDouble(path + "HoverHeight", this.hoverHeight);
-        this.offSandTicks = ConfigManager.defaultConfig.get().getInt(path + "OffSandTicks", this.offSandTicks);
-        this.requireSneak = ConfigManager.defaultConfig.get().getBoolean(path + "RequireSneak", this.requireSneak);
+        SandConfig config = new SandConfig(getName());
+        this.cooldown = config.getLong("Cooldown");
+        this.duration = config.getLong("Duration");
+        this.surfSpeed = config.getDouble("SurfSpeed");
+        this.dashForce = config.getDouble("DashForce");
+        this.hoverHeight = config.getDouble("HoverHeight");
+        this.offSandTicks = config.getInt("OffSandTicks");
+        this.requireSneak = config.getBoolean("RequireSneak");
+        this.dashMinVertical = config.getDouble("DashMinVertical");
+        this.dashTicks = Math.max(1, config.getInt("DashTicks"));
+        this.rayStartOffset = config.getDouble("RayStartOffset");
+        this.rayLength = config.getDouble("RayLength");
+        this.maxStepUp = config.getDouble("MaxStepUp");
+        this.sandReach = config.getDouble("SandReach");
+        this.trailLifetime = Math.max(3, config.getInt("TrailLifetimeTicks"));
+        this.maxTrailBlocks = Math.max(0, config.getInt("MaxTrailBlocks"));
+        this.dashTrailPerTick = Math.max(0, config.getInt("DashTrailPerTick"));
+        this.surfTrailPerTick = Math.max(0, config.getInt("SurfTrailPerTick"));
     }
 
     private RayTraceResult rayDown(World world, double x, double y, double z) {
-        Location start = new Location(world, x, y + RAY_START_OFFSET, z);
-        return world.rayTraceBlocks(start, new Vector(0, -1, 0), RAY_LENGTH, FluidCollisionMode.NEVER, true);
+        Location start = new Location(world, x, y + this.rayStartOffset, z);
+        return world.rayTraceBlocks(start, new Vector(0, -1, 0), this.rayLength, FluidCollisionMode.NEVER, true);
     }
 
     private boolean isSandHit(RayTraceResult hit) {
-        return hit != null && hit.getHitBlock() != null && SAND_MATERIALS.contains(hit.getHitBlock().getType());
+        return hit != null && hit.getHitBlock() != null && isSand(hit.getHitBlock());
     }
 
     private boolean isSandBelow(Location loc) {
         RayTraceResult hit = rayDown(loc.getWorld(), loc.getX(), loc.getY(), loc.getZ());
-        return isSandHit(hit) && (loc.getY() - hit.getHitPosition().getY()) <= 1.6;
+        return isSandHit(hit) && (loc.getY() - hit.getHitPosition().getY()) <= this.sandReach;
     }
 
     private void updateTrailData(RayTraceResult hit) {
@@ -205,7 +208,7 @@ public final class DuneDrift extends SandAbility implements AddonAbility {
         double dirZ = Math.cos(yawRad) * cosPitch;
 
         this.reusableVelocity.setX(dirX * this.dashForce);
-        this.reusableVelocity.setY(Math.max(DASH_MIN_VERTICAL, dirY * this.dashForce * 0.5));
+        this.reusableVelocity.setY(Math.max(this.dashMinVertical, dirY * this.dashForce * 0.5));
         this.reusableVelocity.setZ(dirZ * this.dashForce);
 
         GeneralMethods.setVelocity(this, player, this.reusableVelocity);
@@ -220,7 +223,7 @@ public final class DuneDrift extends SandAbility implements AddonAbility {
             world.spawnParticle(Particle.FALLING_DUST, this.reusableParticleLoc, 20, 0.4, 0.2, 0.4, 0.05, this.trailData);
         }
 
-        this.dashTicksRemaining = 8;
+        this.dashTicksRemaining = this.dashTicks;
     }
 
     private void triggerDashFromSurf() {
@@ -230,18 +233,26 @@ public final class DuneDrift extends SandAbility implements AddonAbility {
 
     @Override
     public void progress() {
+        if (this.currentMode == Mode.FINISHING) {
+            tickTrailBlocks();
+            if (this.trailBlocks.isEmpty()) {
+                remove();
+            }
+            return;
+        }
+
         if (!player.isOnline() || player.isDead() || !bPlayer.canBend(this)) {
-            remove();
+            finish();
             return;
         }
 
         if (this.currentMode == Mode.SURF && this.requireSneak && !player.isSneaking()) {
-            remove();
+            finish();
             return;
         }
 
         if (System.currentTimeMillis() - getStartTime() > this.duration) {
-            remove();
+            finish();
             return;
         }
 
@@ -249,25 +260,25 @@ public final class DuneDrift extends SandAbility implements AddonAbility {
 
         this.reusableParticleLoc.set(this.reusablePlayerLoc.getX(), this.reusablePlayerLoc.getY() + player.getEyeHeight(), this.reusablePlayerLoc.getZ());
         if (this.reusableParticleLoc.getBlock().isLiquid()) {
-            remove();
+            finish();
             return;
         }
 
         World world = this.reusablePlayerLoc.getWorld();
         if (world == null) {
-            remove();
+            finish();
             return;
         }
 
         int chunkX = this.reusablePlayerLoc.getBlockX() >> 4;
         int chunkZ = this.reusablePlayerLoc.getBlockZ() >> 4;
         if (!world.isChunkLoaded(chunkX, chunkZ)) {
-            remove();
+            finish();
             return;
         }
 
         if (RegionProtection.isRegionProtected(player, this.reusablePlayerLoc, this)) {
-            remove();
+            finish();
             return;
         }
 
@@ -286,12 +297,12 @@ public final class DuneDrift extends SandAbility implements AddonAbility {
         Vector vel = player.getVelocity();
         double horizontal = Math.sqrt(vel.getX() * vel.getX() + vel.getZ() * vel.getZ());
         if (horizontal > 0.05) {
-            spawnTrailBlocks(vel.getX() / horizontal, vel.getZ() / horizontal, 3);
+            spawnTrailBlocks(vel.getX() / horizontal, vel.getZ() / horizontal, this.dashTrailPerTick);
         }
 
         this.dashTicksRemaining--;
         if (this.dashTicksRemaining <= 0) {
-            remove();
+            finish();
         }
     }
 
@@ -308,7 +319,7 @@ public final class DuneDrift extends SandAbility implements AddonAbility {
         double dirZ = Math.cos(yawRad);
 
         RayTraceResult underHit = rayDown(world, x, y, z);
-        boolean onSand = isSandHit(underHit) && (y - underHit.getHitPosition().getY()) <= 1.6;
+        boolean onSand = isSandHit(underHit) && (y - underHit.getHitPosition().getY()) <= this.sandReach;
 
         if (onSand) {
             this.graceTicks = this.offSandTicks;
@@ -316,7 +327,7 @@ public final class DuneDrift extends SandAbility implements AddonAbility {
         } else {
             this.graceTicks--;
             if (this.graceTicks < 0) {
-                remove();
+                finish();
                 return;
             }
         }
@@ -330,7 +341,7 @@ public final class DuneDrift extends SandAbility implements AddonAbility {
         RayTraceResult aheadHit = rayDown(world, x + dirX * lookAhead, y, z + dirZ * lookAhead);
         if (aheadHit != null) {
             double aheadY = aheadHit.getHitPosition().getY();
-            if (aheadY - y <= MAX_STEP_UP && (Double.isNaN(groundY) || aheadY > groundY)) {
+            if (aheadY - y <= this.maxStepUp && (Double.isNaN(groundY) || aheadY > groundY)) {
                 groundY = aheadY;
             }
         }
@@ -363,7 +374,7 @@ public final class DuneDrift extends SandAbility implements AddonAbility {
 
         GeneralMethods.setVelocity(this, player, this.reusableVelocity);
 
-        spawnTrailBlocks(dirX, dirZ, 2);
+        spawnTrailBlocks(dirX, dirZ, this.surfTrailPerTick);
 
         this.soundCounter++;
         if (this.soundCounter % 4 == 0) {
@@ -384,7 +395,7 @@ public final class DuneDrift extends SandAbility implements AddonAbility {
         double baseZ = this.reusablePlayerLoc.getZ();
 
         for (int i = 0; i < count; i++) {
-            if (this.trailBlocks.size() >= MAX_TRAIL_BLOCKS) {
+            if (this.trailBlocks.size() >= this.maxTrailBlocks) {
                 return;
             }
 
@@ -408,7 +419,7 @@ public final class DuneDrift extends SandAbility implements AddonAbility {
                 d.setShadowRadius(0.0f);
                 d.setShadowStrength(0.0f);
                 d.setInterpolationDelay(0);
-                d.setInterpolationDuration(TRAIL_LIFETIME - 2);
+                d.setInterpolationDuration(this.trailLifetime - 2);
                 d.setTransformation(new Transformation(
                         new Vector3f(-size / 2.0f, -size / 2.0f, -size / 2.0f),
                         new Quaternionf().rotateXYZ(rx, ry, rz),
@@ -436,7 +447,7 @@ public final class DuneDrift extends SandAbility implements AddonAbility {
         float end = 0.04f;
 
         block.display.setInterpolationDelay(0);
-        block.display.setInterpolationDuration(TRAIL_LIFETIME - 2);
+        block.display.setInterpolationDuration(this.trailLifetime - 2);
         block.display.setTransformation(new Transformation(
                 new Vector3f(-end / 2.0f + block.driftX, -end / 2.0f - block.fall, -end / 2.0f + block.driftZ),
                 new Quaternionf().rotateXYZ(rnd.nextFloat() * 6.28f, rnd.nextFloat() * 6.28f, rnd.nextFloat() * 6.28f),
@@ -460,35 +471,55 @@ public final class DuneDrift extends SandAbility implements AddonAbility {
                 startFall(block);
             }
 
-            if (block.age >= TRAIL_LIFETIME) {
+            if (block.age >= this.trailLifetime) {
                 block.display.remove();
                 iterator.remove();
             }
         }
     }
 
-    @Override
-    public void remove() {
-        super.remove();
-
-        if (!this.trailBlocks.isEmpty()) {
-            final List<TrailBlock> leftovers = new ArrayList<>(this.trailBlocks);
-            this.trailBlocks.clear();
-            for (TrailBlock block : leftovers) {
-                startFall(block);
-            }
-            Bukkit.getScheduler().runTaskLater(ProjectKorra.plugin, () -> {
-                for (TrailBlock block : leftovers) {
-                    if (block.display.isValid()) {
-                        block.display.remove();
-                    }
-                }
-            }, TRAIL_LIFETIME);
+    private void finish() {
+        if (this.currentMode == Mode.FINISHING) {
+            return;
         }
 
-        if (bPlayer != null) {
+        this.currentMode = Mode.FINISHING;
+        addCooldownOnce();
+
+        for (TrailBlock block : this.trailBlocks) {
+            startFall(block);
+        }
+
+        if (this.trailBlocks.isEmpty()) {
+            remove();
+        }
+    }
+
+    private void addCooldownOnce() {
+        if (!this.cooldownAdded && bPlayer != null) {
+            this.cooldownAdded = true;
             bPlayer.addCooldown(this);
         }
+    }
+
+    private void clearTrailBlocks() {
+        for (TrailBlock block : this.trailBlocks) {
+            if (block.display.isValid()) {
+                block.display.remove();
+            }
+        }
+        this.trailBlocks.clear();
+    }
+
+    @Override
+    public void remove() {
+        if (isRemoved()) {
+            return;
+        }
+
+        super.remove();
+        clearTrailBlocks();
+        addCooldownOnce();
     }
 
     @Override
@@ -523,7 +554,7 @@ public final class DuneDrift extends SandAbility implements AddonAbility {
 
     @Override
     public String getVersion() {
-        return "1.0.0";
+        return SandDefenseAddon.getAddonVersion();
     }
 
     @Override
@@ -544,15 +575,25 @@ public final class DuneDrift extends SandAbility implements AddonAbility {
 
     @Override
     public void load() {
-        String path = "ExtraAbilities." + getName() + ".";
-        ConfigManager.defaultConfig.get().addDefault(path + "Cooldown", 6000L);
-        ConfigManager.defaultConfig.get().addDefault(path + "Duration", 6000L);
-        ConfigManager.defaultConfig.get().addDefault(path + "SurfSpeed", 0.5);
-        ConfigManager.defaultConfig.get().addDefault(path + "DashForce", 2.1);
-        ConfigManager.defaultConfig.get().addDefault(path + "HoverHeight", 0.5);
-        ConfigManager.defaultConfig.get().addDefault(path + "OffSandTicks", 6);
-        ConfigManager.defaultConfig.get().addDefault(path + "RequireSneak", false);
-        ConfigManager.defaultConfig.save();
+        SandConfig config = new SandConfig(getName());
+        config.define("Cooldown", 6000L);
+        config.define("Duration", 6000L);
+        config.define("SurfSpeed", 0.5);
+        config.define("DashForce", 2.1);
+        config.define("HoverHeight", 0.5);
+        config.define("OffSandTicks", 6);
+        config.define("RequireSneak", false);
+        config.define("DashMinVertical", 0.32);
+        config.define("DashTicks", 8);
+        config.define("RayStartOffset", 0.6);
+        config.define("RayLength", 3.6);
+        config.define("MaxStepUp", 1.1);
+        config.define("SandReach", 1.6);
+        config.define("TrailLifetimeTicks", 12);
+        config.define("MaxTrailBlocks", 28);
+        config.define("DashTrailPerTick", 3);
+        config.define("SurfTrailPerTick", 2);
+        config.save();
 
         String langPath = "ExtraAbilities." + getName() + ".";
         ConfigManager.languageConfig.get().addDefault(langPath + "Description", "Harness sand currents to traverse terrain with rapid bursts and fluid dune surfing.");
@@ -561,12 +602,5 @@ public final class DuneDrift extends SandAbility implements AddonAbility {
     }
 
     @Override
-    public void stop() {
-        for (TrailBlock block : this.trailBlocks) {
-            if (block.display != null && block.display.isValid()) {
-                block.display.remove();
-            }
-        }
-        this.trailBlocks.clear();
-    }
+    public void stop() {}
 }

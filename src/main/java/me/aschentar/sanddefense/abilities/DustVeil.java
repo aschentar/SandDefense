@@ -3,15 +3,17 @@ package me.aschentar.sanddefense.abilities;
 import com.projectkorra.projectkorra.ability.AddonAbility;
 import com.projectkorra.projectkorra.ability.SandAbility;
 import com.projectkorra.projectkorra.attribute.Attribute;
+import com.projectkorra.projectkorra.command.Commands;
 import com.projectkorra.projectkorra.configuration.ConfigManager;
 import com.projectkorra.projectkorra.region.RegionProtection;
-import org.bukkit.Color;
+import me.aschentar.sanddefense.SandConfig;
+import me.aschentar.sanddefense.SandDefenseAddon;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
-import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
@@ -30,29 +32,42 @@ import java.util.UUID;
 
 public final class DustVeil extends SandAbility implements AddonAbility {
 
-    private static final Color DUST_COLOR = Color.fromRGB(218, 197, 139);
-    private static final Particle.DustOptions DUST_OPTIONS = new Particle.DustOptions(DUST_COLOR, 2.0f);
     private static final BlockData SAND_DATA = Material.SAND.createBlockData();
 
     @Attribute(Attribute.COOLDOWN)
-    private long cooldown = 8000;
+    private long cooldown;
 
     @Attribute(Attribute.DURATION)
-    private long duration = 7000;
+    private long duration;
 
-    private double durability = 140.0;
-    private double projectileDrain = 15.0;
-    private int blindnessTicks = 30;
-    private int slownessTicks = 30;
-    private int ticksElapsed = 0;
+    private double durability;
+    private double projectileDrain;
+    private double wallWidth;
+    private double wallHeight;
+    private double wallCurve;
+    private double columnSpacing;
+    private double rowSpacing;
+    private double centerDistance;
+    private double hitboxRadius;
+    private int collisionIntervalTicks;
+    private int particleIntervalTicks;
+    private float particleSize;
+    private double projectileSlowFactor;
+    private double projectileFallSpeed;
+    private Particle.DustOptions dustOptions;
 
     private PotionEffect blindnessEffect;
     private PotionEffect slownessEffect;
 
+    private int ticksElapsed = 0;
     private Location centerLocation;
     private Location reusableLocation;
     private Vector[] offsets;
-    private BoundingBox hitbox;
+    private double[] columnX;
+    private double[] columnZ;
+    private double minY;
+    private double maxY;
+    private BoundingBox broadPhase;
     private final Set<UUID> interceptedProjectiles = new HashSet<>();
 
     public DustVeil(Player player) {
@@ -76,12 +91,14 @@ public final class DustVeil extends SandAbility implements AddonAbility {
         if (direction.lengthSquared() < 0.001) {
             direction = player.getLocation().getDirection().setY(0);
         }
+        if (direction.lengthSquared() < 0.001) {
+            return;
+        }
         direction.normalize();
 
-        Location calculatedCenter = player.getLocation().add(direction.clone().multiply(3.0));
-        Block centerBlock = calculatedCenter.getBlock();
-        if (centerBlock.getType().isSolid()) {
-            calculatedCenter = player.getLocation().add(direction.clone().multiply(1.5));
+        Location calculatedCenter = player.getLocation().add(direction.clone().multiply(this.centerDistance));
+        if (calculatedCenter.getBlock().getType().isSolid()) {
+            calculatedCenter = player.getLocation().add(direction.clone().multiply(this.centerDistance * 0.5));
         }
 
         if (RegionProtection.isRegionProtected(player, calculatedCenter, this)) {
@@ -91,57 +108,83 @@ public final class DustVeil extends SandAbility implements AddonAbility {
         this.centerLocation = calculatedCenter;
         this.reusableLocation = calculatedCenter.clone();
 
-        Vector tangent = new Vector(-direction.getZ(), 0, direction.getX()).normalize();
-        List<Vector> pointList = new ArrayList<>();
-
-        double minX = Double.MAX_VALUE;
-        double minY = Double.MAX_VALUE;
-        double minZ = Double.MAX_VALUE;
-        double maxX = -Double.MAX_VALUE;
-        double maxY = -Double.MAX_VALUE;
-        double maxZ = -Double.MAX_VALUE;
-
-        double[] horizontalSteps = {-4.0, -3.2, -2.4, -1.6, -0.8, 0.0, 0.8, 1.6, 2.4, 3.2, 4.0};
-        double[] verticalSteps = {0.0, 0.7, 1.4, 2.1, 2.8, 3.5};
-
-        for (double h : horizontalSteps) {
-            double curveOffset = -(h * h) * 0.06;
-            for (double v : verticalSteps) {
-                Vector offset = tangent.clone().multiply(h)
-                        .add(direction.clone().multiply(curveOffset))
-                        .add(new Vector(0, v, 0));
-                pointList.add(offset);
-
-                double px = centerLocation.getX() + offset.getX();
-                double py = centerLocation.getY() + offset.getY();
-                double pz = centerLocation.getZ() + offset.getZ();
-
-                if (px < minX) minX = px;
-                if (px > maxX) maxX = px;
-                if (py < minY) minY = py;
-                if (py > maxY) maxY = py;
-                if (pz < minZ) minZ = pz;
-                if (pz > maxZ) maxZ = pz;
-            }
-        }
-
-        this.offsets = pointList.toArray(new Vector[0]);
-        this.hitbox = new BoundingBox(minX - 0.4, minY - 0.2, minZ - 0.4, maxX + 0.4, maxY + 0.2, maxZ + 0.4);
-
+        buildWall(direction);
         start();
     }
 
     private void setFields() {
-        String path = "ExtraAbilities." + getName() + ".";
-        this.cooldown = ConfigManager.defaultConfig.get().getLong(path + "Cooldown", this.cooldown);
-        this.duration = ConfigManager.defaultConfig.get().getLong(path + "Duration", this.duration);
-        this.durability = ConfigManager.defaultConfig.get().getDouble(path + "Durability", this.durability);
-        this.projectileDrain = ConfigManager.defaultConfig.get().getDouble(path + "ProjectileDrain", this.projectileDrain);
-        this.blindnessTicks = ConfigManager.defaultConfig.get().getInt(path + "BlindnessTicks", this.blindnessTicks);
-        this.slownessTicks = ConfigManager.defaultConfig.get().getInt(path + "SlownessTicks", this.slownessTicks);
+        SandConfig config = new SandConfig(getName());
+        this.cooldown = config.getLong("Cooldown");
+        this.duration = config.getLong("Duration");
+        this.durability = config.getDouble("Durability");
+        this.projectileDrain = config.getDouble("ProjectileDrain");
+        this.wallWidth = Math.max(0.5, config.getDouble("WallWidth"));
+        this.wallHeight = Math.max(0.5, config.getDouble("WallHeight"));
+        this.wallCurve = config.getDouble("WallCurve");
+        this.columnSpacing = Math.max(0.2, config.getDouble("ColumnSpacing"));
+        this.rowSpacing = Math.max(0.2, config.getDouble("RowSpacing"));
+        this.centerDistance = Math.max(0.5, config.getDouble("CenterDistance"));
+        this.hitboxRadius = Math.max(0.1, config.getDouble("HitboxRadius"));
+        this.collisionIntervalTicks = Math.max(1, config.getInt("CollisionIntervalTicks"));
+        this.particleIntervalTicks = Math.max(1, config.getInt("ParticleIntervalTicks"));
+        this.particleSize = (float) config.getDouble("ParticleSize");
+        this.projectileSlowFactor = config.getDouble("ProjectileSlowFactor");
+        this.projectileFallSpeed = config.getDouble("ProjectileFallSpeed");
+        this.dustOptions = new Particle.DustOptions(SandConfig.dustColor(), this.particleSize);
 
-        this.blindnessEffect = new PotionEffect(PotionEffectType.BLINDNESS, this.blindnessTicks, 0, false, false, true);
-        this.slownessEffect = new PotionEffect(PotionEffectType.SLOWNESS, this.slownessTicks, 1, false, false, true);
+        this.blindnessEffect = createEffect(PotionEffectType.BLINDNESS, config.getInt("BlindnessTicks"), config.getInt("BlindnessAmplifier"));
+        this.slownessEffect = createEffect(PotionEffectType.SLOWNESS, config.getInt("SlownessTicks"), config.getInt("SlownessAmplifier"));
+    }
+
+    private PotionEffect createEffect(PotionEffectType type, int ticks, int amplifier) {
+        if (ticks <= 0 || amplifier < 0) {
+            return null;
+        }
+        return new PotionEffect(type, ticks, amplifier, false, false, true);
+    }
+
+    private void buildWall(Vector direction) {
+        Vector tangent = new Vector(-direction.getZ(), 0, direction.getX()).normalize();
+        double halfWidth = this.wallWidth / 2.0;
+        int columns = (int) Math.floor(this.wallWidth / this.columnSpacing) + 1;
+        int rows = (int) Math.floor(this.wallHeight / this.rowSpacing) + 1;
+
+        List<Vector> pointList = new ArrayList<>();
+        this.columnX = new double[columns];
+        this.columnZ = new double[columns];
+
+        double bx1 = Double.MAX_VALUE;
+        double bz1 = Double.MAX_VALUE;
+        double bx2 = -Double.MAX_VALUE;
+        double bz2 = -Double.MAX_VALUE;
+
+        for (int c = 0; c < columns; c++) {
+            double h = -halfWidth + c * this.columnSpacing;
+            double curveOffset = -(h * h) * this.wallCurve;
+            Vector horizontal = tangent.clone().multiply(h).add(direction.clone().multiply(curveOffset));
+
+            double cx = this.centerLocation.getX() + horizontal.getX();
+            double cz = this.centerLocation.getZ() + horizontal.getZ();
+            this.columnX[c] = cx;
+            this.columnZ[c] = cz;
+
+            bx1 = Math.min(bx1, cx);
+            bx2 = Math.max(bx2, cx);
+            bz1 = Math.min(bz1, cz);
+            bz2 = Math.max(bz2, cz);
+
+            for (int r = 0; r < rows; r++) {
+                pointList.add(horizontal.clone().add(new Vector(0, r * this.rowSpacing, 0)));
+            }
+        }
+
+        this.offsets = pointList.toArray(new Vector[0]);
+        this.minY = this.centerLocation.getY();
+        this.maxY = this.centerLocation.getY() + this.wallHeight;
+        this.broadPhase = new BoundingBox(
+                bx1 - this.hitboxRadius, this.minY - 1.0, bz1 - this.hitboxRadius,
+                bx2 + this.hitboxRadius, this.maxY + 1.0, bz2 + this.hitboxRadius
+        );
     }
 
     @Override
@@ -151,71 +194,118 @@ public final class DustVeil extends SandAbility implements AddonAbility {
             return;
         }
 
-        if (centerLocation == null || offsets == null || hitbox == null) {
+        if (this.centerLocation == null || this.offsets == null || this.broadPhase == null) {
             remove();
             return;
         }
 
-        World world = centerLocation.getWorld();
-        if (world == null || !world.isChunkLoaded(centerLocation.getBlockX() >> 4, centerLocation.getBlockZ() >> 4)) {
+        World world = this.centerLocation.getWorld();
+        if (world == null || !world.isChunkLoaded(this.centerLocation.getBlockX() >> 4, this.centerLocation.getBlockZ() >> 4)) {
             remove();
             return;
         }
 
-        durability -= 1.0;
-        ticksElapsed++;
+        this.durability -= 1.0;
+        this.ticksElapsed++;
 
-        if (durability <= 0 || ticksElapsed >= (duration / 50)) {
+        if (this.durability <= 0 || System.currentTimeMillis() - getStartTime() >= this.duration) {
             remove();
             return;
         }
 
-        for (Vector offset : offsets) {
-            reusableLocation.set(
-                    centerLocation.getX() + offset.getX(),
-                    centerLocation.getY() + offset.getY(),
-                    centerLocation.getZ() + offset.getZ()
+        if (this.ticksElapsed % this.particleIntervalTicks == 0) {
+            renderWall(world);
+        }
+
+        if (this.ticksElapsed % this.collisionIntervalTicks == 0) {
+            affectEntities(world);
+        }
+    }
+
+    private void renderWall(World world) {
+        for (Vector offset : this.offsets) {
+            this.reusableLocation.set(
+                    this.centerLocation.getX() + offset.getX(),
+                    this.centerLocation.getY() + offset.getY(),
+                    this.centerLocation.getZ() + offset.getZ()
             );
-            world.spawnParticle(Particle.DUST, reusableLocation, 1, 0.05, 0.05, 0.05, 0.0, DUST_OPTIONS);
+            world.spawnParticle(Particle.DUST, this.reusableLocation, 1, 0.05, 0.05, 0.05, 0.0, this.dustOptions);
         }
 
-        if (ticksElapsed % 3 == 0) {
-            world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, centerLocation.getX(), centerLocation.getY() + 1.5, centerLocation.getZ(), 2, 1.2, 0.6, 1.2, 0.005);
+        if (this.ticksElapsed % (this.particleIntervalTicks * 3) == 0) {
+            world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, this.centerLocation.getX(), this.centerLocation.getY() + this.wallHeight / 2.0, this.centerLocation.getZ(), 2, this.wallWidth / 6.0, this.wallHeight / 6.0, this.wallWidth / 6.0, 0.005);
         }
+    }
 
-        if (ticksElapsed % 2 == 0) {
-            for (Entity entity : world.getNearbyEntities(hitbox)) {
-                if (entity instanceof Projectile projectile) {
-                    if (projectile.getShooter() instanceof Entity shooter && shooter.getUniqueId().equals(player.getUniqueId())) {
-                        continue;
-                    }
+    private void affectEntities(World world) {
+        for (Entity entity : world.getNearbyEntities(this.broadPhase)) {
+            if (entity.getUniqueId().equals(player.getUniqueId()) || !isInsideWall(entity.getLocation())) {
+                continue;
+            }
 
-                    if (interceptedProjectiles.add(projectile.getUniqueId())) {
-                        projectile.setVelocity(projectile.getVelocity().multiply(0.05).setY(-0.15));
-                        world.spawnParticle(Particle.FALLING_DUST, projectile.getLocation(), 6, 0.1, 0.1, 0.1, 0.03, SAND_DATA);
-                        world.playSound(projectile.getLocation(), Sound.BLOCK_SAND_HIT, 1.0f, 1.2f);
-                        durability -= projectileDrain;
-                    }
-                } else if (entity instanceof LivingEntity living && !living.getUniqueId().equals(player.getUniqueId())) {
-                    if (RegionProtection.isRegionProtected(player, living.getLocation(), this)) {
-                        continue;
-                    }
+            if (entity instanceof Projectile projectile) {
+                if (projectile.getShooter() instanceof Entity shooter && shooter.getUniqueId().equals(player.getUniqueId())) {
+                    continue;
+                }
 
-                    if (blindnessEffect != null) {
-                        living.addPotionEffect(blindnessEffect);
-                    }
-                    if (slownessEffect != null) {
-                        living.addPotionEffect(slownessEffect);
-                    }
+                if (this.interceptedProjectiles.add(projectile.getUniqueId())) {
+                    Vector slowed = projectile.getVelocity().multiply(this.projectileSlowFactor).setY(this.projectileFallSpeed);
+                    projectile.setVelocity(slowed);
+                    world.spawnParticle(Particle.FALLING_DUST, projectile.getLocation(), 6, 0.1, 0.1, 0.1, 0.03, SAND_DATA);
+                    world.playSound(projectile.getLocation(), Sound.BLOCK_SAND_HIT, 1.0f, 1.2f);
+                    this.durability -= this.projectileDrain;
+                }
+            } else if (entity instanceof LivingEntity living && canAffect(living)) {
+                if (this.blindnessEffect != null) {
+                    living.addPotionEffect(this.blindnessEffect);
+                }
+                if (this.slownessEffect != null) {
+                    living.addPotionEffect(this.slownessEffect);
                 }
             }
         }
     }
 
+    private boolean canAffect(LivingEntity living) {
+        if (living.isDead() || living instanceof org.bukkit.entity.ArmorStand) {
+            return false;
+        }
+
+        if (living instanceof Player target) {
+            GameMode mode = target.getGameMode();
+            if (mode == GameMode.CREATIVE || mode == GameMode.SPECTATOR || Commands.invincible.contains(target.getName())) {
+                return false;
+            }
+        }
+
+        return !RegionProtection.isRegionProtected(player, living.getLocation(), this);
+    }
+
+    private boolean isInsideWall(Location location) {
+        if (location.getY() < this.minY - 1.0 || location.getY() > this.maxY + 0.5) {
+            return false;
+        }
+
+        double radiusSquared = this.hitboxRadius * this.hitboxRadius;
+        for (int i = 0; i < this.columnX.length; i++) {
+            double dx = location.getX() - this.columnX[i];
+            double dz = location.getZ() - this.columnZ[i];
+            if (dx * dx + dz * dz <= radiusSquared) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     @Override
     public void remove() {
+        if (isRemoved()) {
+            return;
+        }
+
         super.remove();
-        interceptedProjectiles.clear();
+        this.interceptedProjectiles.clear();
+
         if (bPlayer != null) {
             bPlayer.addCooldown(this);
         }
@@ -253,7 +343,7 @@ public final class DustVeil extends SandAbility implements AddonAbility {
 
     @Override
     public String getVersion() {
-        return "1.0.0";
+        return SandDefenseAddon.getAddonVersion();
     }
 
     @Override
@@ -274,14 +364,28 @@ public final class DustVeil extends SandAbility implements AddonAbility {
 
     @Override
     public void load() {
-        String configPath = "ExtraAbilities." + getName() + ".";
-        ConfigManager.defaultConfig.get().addDefault(configPath + "Cooldown", 8000L);
-        ConfigManager.defaultConfig.get().addDefault(configPath + "Duration", 7000L);
-        ConfigManager.defaultConfig.get().addDefault(configPath + "Durability", 140.0);
-        ConfigManager.defaultConfig.get().addDefault(configPath + "ProjectileDrain", 15.0);
-        ConfigManager.defaultConfig.get().addDefault(configPath + "BlindnessTicks", 30);
-        ConfigManager.defaultConfig.get().addDefault(configPath + "SlownessTicks", 30);
-        ConfigManager.defaultConfig.save();
+        SandConfig config = new SandConfig(getName());
+        config.define("Cooldown", 8000L);
+        config.define("Duration", 7000L);
+        config.define("Durability", 140.0);
+        config.define("ProjectileDrain", 15.0);
+        config.define("WallWidth", 8.0);
+        config.define("WallHeight", 3.5);
+        config.define("WallCurve", 0.06);
+        config.define("ColumnSpacing", 0.8);
+        config.define("RowSpacing", 0.7);
+        config.define("CenterDistance", 3.0);
+        config.define("HitboxRadius", 0.8);
+        config.define("CollisionIntervalTicks", 2);
+        config.define("ParticleIntervalTicks", 1);
+        config.define("ParticleSize", 2.0);
+        config.define("ProjectileSlowFactor", 0.05);
+        config.define("ProjectileFallSpeed", -0.15);
+        config.define("BlindnessTicks", 30);
+        config.define("BlindnessAmplifier", 0);
+        config.define("SlownessTicks", 30);
+        config.define("SlownessAmplifier", 1);
+        config.save();
 
         String langPath = "ExtraAbilities." + getName() + ".";
         ConfigManager.languageConfig.get().addDefault(langPath + "Description", "Raise an expansive curved wall of dense dust that intercepts projectiles and blinds enemies pushing through it.");
@@ -290,7 +394,5 @@ public final class DustVeil extends SandAbility implements AddonAbility {
     }
 
     @Override
-    public void stop() {
-        interceptedProjectiles.clear();
-    }
+    public void stop() {}
 }

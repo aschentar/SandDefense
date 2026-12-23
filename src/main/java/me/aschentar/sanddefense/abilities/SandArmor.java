@@ -6,6 +6,11 @@ import com.projectkorra.projectkorra.attribute.Attribute;
 import com.projectkorra.projectkorra.configuration.ConfigManager;
 import com.projectkorra.projectkorra.earthbending.EarthArmor;
 import com.projectkorra.projectkorra.util.TempArmor;
+import me.aschentar.sanddefense.SandConfig;
+import me.aschentar.sanddefense.SandDefenseAddon;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -19,17 +24,17 @@ import org.bukkit.potion.PotionEffectType;
 
 public final class SandArmor extends SandAbility implements AddonAbility {
 
-    private static final Color SAND_ARMOR_COLOR = Color.fromRGB(218, 197, 139);
     private static final BlockData SAND_DATA = Material.SAND.createBlockData();
 
     @Attribute(Attribute.COOLDOWN)
-    private long cooldown = 20000;
+    private long cooldown;
 
     @Attribute(Attribute.DURATION)
-    private long duration = 30000;
+    private long duration;
 
-    private int speedAmplifier = 0;
-    private int resistanceAmplifier = 0;
+    private int effectRefreshTicks;
+    private int particleIntervalTicks;
+    private Color armorColor;
     private PotionEffect speedEffect;
     private PotionEffect resistanceEffect;
 
@@ -62,14 +67,23 @@ public final class SandArmor extends SandAbility implements AddonAbility {
     }
 
     private void setFields() {
-        String path = "ExtraAbilities." + getName() + ".";
-        this.cooldown = ConfigManager.defaultConfig.get().getLong(path + "Cooldown", this.cooldown);
-        this.duration = ConfigManager.defaultConfig.get().getLong(path + "Duration", this.duration);
-        this.speedAmplifier = ConfigManager.defaultConfig.get().getInt(path + "SpeedAmplifier", this.speedAmplifier);
-        this.resistanceAmplifier = ConfigManager.defaultConfig.get().getInt(path + "ResistanceAmplifier", this.resistanceAmplifier);
+        SandConfig config = new SandConfig(getName());
+        this.cooldown = config.getLong("Cooldown");
+        this.duration = config.getLong("Duration");
+        this.effectRefreshTicks = Math.max(1, config.getInt("EffectRefreshTicks"));
+        this.particleIntervalTicks = Math.max(1, config.getInt("ParticleIntervalTicks"));
+        this.armorColor = SandConfig.dustColor();
 
-        this.speedEffect = new PotionEffect(PotionEffectType.SPEED, 40, this.speedAmplifier, false, false, true);
-        this.resistanceEffect = new PotionEffect(PotionEffectType.RESISTANCE, 40, this.resistanceAmplifier, false, false, true);
+        int effectTicks = config.getInt("EffectDurationTicks");
+        this.speedEffect = createEffect(PotionEffectType.SPEED, effectTicks, config.getInt("SpeedAmplifier"));
+        this.resistanceEffect = createEffect(PotionEffectType.RESISTANCE, effectTicks, config.getInt("ResistanceAmplifier"));
+    }
+
+    private PotionEffect createEffect(PotionEffectType type, int ticks, int amplifier) {
+        if (ticks <= 0 || amplifier < 0) {
+            return null;
+        }
+        return new PotionEffect(type, ticks, amplifier, false, false, true);
     }
 
     private void applySandArmor() {
@@ -79,15 +93,16 @@ public final class SandArmor extends SandAbility implements AddonAbility {
         ItemStack helmet = createColoredPiece(Material.LEATHER_HELMET);
 
         ItemStack[] armorPieces = new ItemStack[]{boots, leggings, chestplate, helmet};
-        this.tempArmor = new TempArmor(player, 0L, this, armorPieces);
+        this.tempArmor = new TempArmor(player, this.duration, this, armorPieces);
+        this.tempArmor.setRemovesAbilityOnForceRevert(true);
     }
 
     private ItemStack createColoredPiece(Material material) {
         ItemStack item = new ItemStack(material);
         LeatherArmorMeta meta = (LeatherArmorMeta) item.getItemMeta();
         if (meta != null) {
-            meta.setColor(SAND_ARMOR_COLOR);
-            meta.setDisplayName("§eSand Armor");
+            meta.setColor(this.armorColor);
+            meta.displayName(Component.text("Sand Armor", NamedTextColor.YELLOW).decoration(TextDecoration.ITALIC, false));
             meta.setUnbreakable(true);
             item.setItemMeta(meta);
         }
@@ -96,7 +111,7 @@ public final class SandArmor extends SandAbility implements AddonAbility {
 
     @Override
     public void progress() {
-        if (!player.isOnline() || player.isDead()) {
+        if (!player.isOnline() || player.isDead() || !bPlayer.canBendIgnoreCooldowns(this)) {
             remove();
             return;
         }
@@ -108,16 +123,12 @@ public final class SandArmor extends SandAbility implements AddonAbility {
 
         this.tickCounter++;
 
-        if (this.tickCounter % 20 == 0) {
-            if (this.speedEffect != null) {
-                player.addPotionEffect(this.speedEffect);
-            }
-            if (this.resistanceEffect != null) {
-                player.addPotionEffect(this.resistanceEffect);
-            }
+        if (this.tickCounter % this.effectRefreshTicks == 0) {
+            applyEffect(this.speedEffect);
+            applyEffect(this.resistanceEffect);
         }
 
-        if (this.tickCounter % 3 == 0) {
+        if (this.tickCounter % this.particleIntervalTicks == 0) {
             player.getWorld().spawnParticle(
                     Particle.FALLING_DUST,
                     player.getX(),
@@ -131,6 +142,24 @@ public final class SandArmor extends SandAbility implements AddonAbility {
         }
     }
 
+    private void applyEffect(PotionEffect effect) {
+        if (effect == null) {
+            return;
+        }
+
+        PotionEffect current = player.getPotionEffect(effect.getType());
+        if (current != null) {
+            boolean stronger = current.getAmplifier() > effect.getAmplifier();
+            boolean sameButLonger = current.getAmplifier() == effect.getAmplifier()
+                    && (current.getDuration() < 0 || current.getDuration() > effect.getDuration());
+            if (stronger || sameButLonger) {
+                return;
+            }
+        }
+
+        player.addPotionEffect(effect);
+    }
+
     @Override
     public void remove() {
         if (isRemoved()) {
@@ -142,12 +171,9 @@ public final class SandArmor extends SandAbility implements AddonAbility {
         if (this.tempArmor != null) {
             TempArmor armorToRevert = this.tempArmor;
             this.tempArmor = null;
-            armorToRevert.revert();
-        }
-
-        if (player.isOnline()) {
-            player.removePotionEffect(PotionEffectType.SPEED);
-            player.removePotionEffect(PotionEffectType.RESISTANCE);
+            if (TempArmor.getTempArmorList(player).contains(armorToRevert)) {
+                armorToRevert.revert();
+            }
         }
 
         if (bPlayer != null) {
@@ -192,7 +218,7 @@ public final class SandArmor extends SandAbility implements AddonAbility {
 
     @Override
     public String getVersion() {
-        return "1.0.0";
+        return SandDefenseAddon.getAddonVersion();
     }
 
     @Override
@@ -213,12 +239,15 @@ public final class SandArmor extends SandAbility implements AddonAbility {
 
     @Override
     public void load() {
-        String configPath = "ExtraAbilities." + getName() + ".";
-        ConfigManager.defaultConfig.get().addDefault(configPath + "Cooldown", 20000L);
-        ConfigManager.defaultConfig.get().addDefault(configPath + "Duration", 30000L);
-        ConfigManager.defaultConfig.get().addDefault(configPath + "SpeedAmplifier", 0);
-        ConfigManager.defaultConfig.get().addDefault(configPath + "ResistanceAmplifier", 0);
-        ConfigManager.defaultConfig.save();
+        SandConfig config = new SandConfig(getName());
+        config.define("Cooldown", 20000L);
+        config.define("Duration", 30000L);
+        config.define("SpeedAmplifier", 0);
+        config.define("ResistanceAmplifier", 0);
+        config.define("EffectDurationTicks", 40);
+        config.define("EffectRefreshTicks", 20);
+        config.define("ParticleIntervalTicks", 3);
+        config.save();
 
         String langPath = "ExtraAbilities." + getName() + ".";
         ConfigManager.languageConfig.get().addDefault(langPath + "Description", "Encase yourself in reinforced sand armor, granting increased movement speed and resistance to physical attacks.");
@@ -227,11 +256,5 @@ public final class SandArmor extends SandAbility implements AddonAbility {
     }
 
     @Override
-    public void stop() {
-        if (this.tempArmor != null) {
-            TempArmor armorToRevert = this.tempArmor;
-            this.tempArmor = null;
-            armorToRevert.revert();
-        }
-    }
+    public void stop() {}
 }

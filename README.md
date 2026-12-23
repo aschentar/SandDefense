@@ -14,36 +14,52 @@ I have played a lot on bending servers, and Earthbending is my favorite element.
 
 | Ability | How to use |
 | :--- | :--- |
-| **SandArmor** | Sneak while standing on sand or sandstone. You get sand armor, Speed and Resistance for 30 seconds. 
+| **SandArmor** | Sneak while standing on sand or sandstone. You get sand armor, Speed and Resistance for 30 seconds (configurable). |
+| **SandShield** | Hold sneak to raise a dome of sand. It pushes away every living entity, deflects arrows and other projectiles, and stops enemy bending attacks such as FireBlast, EarthBlast or AirSwipe. Left-click to throw a disc that does the same in front of you. The shield has limited durability and breaks when it runs out. |
+| **DustVeil** | Left-click to raise a curved wall of dust. Projectiles lose speed when they cross it, and entities that walk through get blindness and slowness. |
+| **DuneDrift** | Left-click on sand to dash. Sneak to start or stop surfing across sand, red sand and sandstone. |
+
+### SandArmor
 
 <img width="1280" height="720" alt="SandArmor" src="https://github.com/user-attachments/assets/b5d339a3-b613-4556-a9a0-5835bf9ffb35" />
 
+### SandShield
 
- **SandShield** | Hold sneak to raise a dome that blocks projectiles. Left-click to throw a disc that pushes entities away and deflects attacks coming straight at you. 
-
-<img width="1280" height="720" alt="SandShield" src="https://github.com/user-attachments/assets/0206979f-7211-4fd8-8c99-48d06fad06c6" /> 
+<img width="1280" height="720" alt="SandShield" src="https://github.com/user-attachments/assets/0206979f-7211-4fd8-8c99-48d06fad06c6" />
 
 <img width="1280" height="720" alt="SandShield2" src="https://github.com/user-attachments/assets/513403ba-15fe-4389-af76-3fa5d3c5bd58" />
 
+### DustVeil
 
-
-
-| **DustVeil** | Left-click to raise a curved wall of dust. Projectiles lose speed when they cross it, and entities that walk through get blindness and slowness. |
 <img width="1280" height="720" alt="DustVeil" src="https://github.com/user-attachments/assets/d62cf1e5-2fe9-47ea-a812-75f0c1dda45e" />
 
 <img width="1280" height="720" alt="DustVeil_DuneDrift" src="https://github.com/user-attachments/assets/a7062aca-8f01-4c61-86e1-69b0684ffcb3" />
 
-
-| **DuneDrift** | Left-click on sand to dash. Sneak to start or stop surfing across sand, red sand and sandstone. |
+### DuneDrift
 
 <img width="1280" height="720" alt="DuneDrift" src="https://github.com/user-attachments/assets/cc1e36f0-7dd6-4bb9-a55a-28f05d55e9f3" />
-
 
 ### Getting started
 
 The abilities belong to the Sand subelement of Earthbending, so a player needs Earthbending and Sand to use them. Bind an ability to a slot with `/bending bind <ability>`, for example `/bending bind SandArmor`. `/bending help <ability>` shows what each one does.
 
-Cooldowns, durations and speeds are currently set in the code and cannot be changed without rebuilding. A config file is planned for a later version.
+Cooldowns, durations, speeds and most other values can be changed in ProjectKorra's own `config.yml`, see [Configuration](#configuration).
+
+## Configuration
+
+On first start the addon writes its defaults into ProjectKorra's `plugins/ProjectKorra/config.yml`, under `ExtraAbilities.<AbilityName>`. Times are in milliseconds unless the name says `Ticks`. Reload with `/bending reload`. When you update the addon, new keys are added automatically and your existing values are kept.
+
+| Ability | Setting (default) |
+| :--- | :--- |
+| **Shared** | `ExtraAbilities.SandDefense.DustColor.Red/Green/Blue` (218/197/139): colour of armor and dust particles |
+| **SandArmor** | `Cooldown` (20000), `Duration` (30000), `SpeedAmplifier` (0), `ResistanceAmplifier` (0), `EffectDurationTicks` (40), `EffectRefreshTicks` (20), `ParticleIntervalTicks` (3). An amplifier below 0 disables that effect |
+| **SandShield** | `Cooldown` (7500), `DomeDuration` (6000), `DiscDuration` (1600), `DomeRadius` (2.8), `DiscRadius` (1.8), `DiscDistance` (1.4), `Damage` (1.0), `DamageIntervalMillis` (800), `Knockback` (0.42), `KnockbackVertical` (0.18), `DiscKnockbackMultiplier` (1.3), `DiscKnockbackVertical` (0.2), `EarthSourceRange` (3.0), `BlindnessTicks` (45), `BlindnessAmplifier` (0), `SlownessTicks` (45), `SlownessAmplifier` (1), `CasterSlowTicks` (10), `CasterSlowAmplifier` (1), `DeflectProjectiles` (true; false removes arrows instead), `ProjectileMinSpeed` (0.6), `BlockAbilities` (true), `AbilityDurability` (100.0), `AbilityDrain` (20.0; 0 = unlimited), `RotationSpeed` (18.0), `ParticleIntervalTicks` (1), `SwirlColor.Red/Green/Blue` (235/215/160) |
+| **DustVeil** | `Cooldown` (8000), `Duration` (7000), `Durability` (140.0), `ProjectileDrain` (15.0), `WallWidth` (8.0), `WallHeight` (3.5), `WallCurve` (0.06), `ColumnSpacing` (0.8), `RowSpacing` (0.7), `CenterDistance` (3.0), `HitboxRadius` (0.8), `CollisionIntervalTicks` (2), `ParticleIntervalTicks` (1), `ParticleSize` (2.0), `ProjectileSlowFactor` (0.05), `ProjectileFallSpeed` (-0.15), `BlindnessTicks` (30), `BlindnessAmplifier` (0), `SlownessTicks` (30), `SlownessAmplifier` (1) |
+| **DuneDrift** | `Cooldown` (6000), `Duration` (6000), `SurfSpeed` (0.5), `DashForce` (2.1), `HoverHeight` (0.5), `OffSandTicks` (6), `RequireSneak` (false), `DashMinVertical` (0.32), `DashTicks` (8), `RayStartOffset` (0.6), `RayLength` (3.6), `MaxStepUp` (1.1), `SandReach` (1.6), `TrailLifetimeTicks` (12), `MaxTrailBlocks` (28), `DashTrailPerTick` (3), `SurfTrailPerTick` (2) |
+
+SandShield pushes away every living entity (players and mobs) and deflects arrows and other projectiles. It also takes part in ProjectKorra's collision system, so enemy bending attacks such as FireBlast, EarthBlast or AirSwipe are stopped by the dome or disc. Each hit drains `AbilityDrain` from `AbilityDurability`, and the shield breaks when it reaches 0.
+
+Which blocks count as sand or earth is decided by ProjectKorra, not by this addon: see `Properties.Earth.SandBlocks` and `Properties.Earth.EarthBlocks` in the same file. With the default ProjectKorra lists, sand, red sand and (red) sandstone work; smooth, chiseled and cut sandstone only work if you add them to `SandBlocks`.
 
 ## Requirements
 
@@ -56,17 +72,19 @@ Cooldowns, durations and speeds are currently set in the code and cannot be chan
 
 1. Make sure ProjectKorra is installed and working.
 2. Download the jar from the [Releases](https://github.com/aschentar/SandDefense/releases) page.
-3. Put it in your server's `plugins/` folder.
-4. Restart the server.
+3. Put it in your server's `plugins/ProjectKorra/Abilities/` folder.
+4. Restart the server (do not use `/reload`).
+
+When updating, delete the old jar first, then add the new one.
 
 ### BendingGUI descriptions (optional)
 
-If you use BendingGUI, add this to `plugins/BendingGUI/language.yml`:
+The addon does not modify BendingGUI files. If you use BendingGUI, add this to `plugins/BendingGUI/language.yml` yourself:
 
 ```yaml
 Abilities:
   SandArmor: "Encase yourself in sand armor for extra speed and damage resistance."
-  SandShield: "Raise a protective dome of sand, or throw a disc that deflects incoming attacks."
+  SandShield: "Raise a dome of sand that pushes enemies away and stops arrows and enemy bending attacks."
   DustVeil: "Raise a curved wall of dust that slows projectiles and blinds enemies who cross it."
   DuneDrift: "Dash across the sand and surf the dunes."
 ```
@@ -75,11 +93,14 @@ Then reload BendingGUI with `/gui reload`, in game or from the console.
 
 ## Known issues
 
-No bugs found so far. Settings are not configurable yet (see above). If you find a problem, please report it in [Issues](https://github.com/aschentar/SandDefense/issues).
+* SandShield stops other abilities through ProjectKorra's collision system. Abilities from other addons that do not register collisions may pass through it.
+* The shield is tested on Purpur 1.21.11 with ProjectKorra 1.12.0 only.
+
+If you find a problem, please report it in [Issues](https://github.com/aschentar/SandDefense/issues).
 
 ## Building from source
 
-You need JDK 21.
+Build with JDK 25 (the jar is compiled with `--release 21`, so it still runs on Java 21+ servers). In IntelliJ IDEA set the Gradle JVM to JDK 25.
 
 ```bash
 git clone https://github.com/aschentar/SandDefense.git

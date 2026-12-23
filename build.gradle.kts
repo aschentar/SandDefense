@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "me.aschentar"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 description = "Sand defense addon for ProjectKorra"
 
 repositories {
@@ -14,19 +14,13 @@ repositories {
 }
 
 dependencies {
-    compileOnly("org.purpurmc.purpur:purpur-api:1.21-R0.1-SNAPSHOT")
+    compileOnly("org.purpurmc.purpur:purpur-api:1.21.11-R0.1-SNAPSHOT")
     compileOnly("com.projectkorra:projectkorra:1.12.0")
     compileOnly("org.jetbrains:annotations:26.0.2")
 
     testImplementation(platform("org.junit:junit-bom:6.0.0"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-}
-
-java {
-    toolchain {
-        languageVersion.set(JavaLanguageVersion.of(21))
-    }
 }
 
 tasks {
