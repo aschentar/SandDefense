@@ -1,6 +1,6 @@
 # SandDefense
 
-An addon for [ProjectKorra](https://projectkorra.com) that adds five defensive, control and movement abilities for Sandbenders.
+An addon for [ProjectKorra](https://projectkorra.com) that adds five defensive, control and movement abilities and one combo for Sandbenders.
 
 [![Status: Beta](https://img.shields.io/badge/status-beta-yellow.svg)](#known-issues)
 [![License: LGPL v2.1](https://img.shields.io/badge/license-LGPL--2.1-blue.svg)](LICENSE)
@@ -19,6 +19,7 @@ I have played a lot on bending servers, and Earthbending is my favorite element.
 | **DustVeil** | Left-click to raise a curved wall of dust. Projectiles lose speed when they cross it, and entities that walk through get blindness and slowness. |
 | **DuneDrift** | Left-click on sand to dash. Sneak to start or stop surfing across sand, red sand and sandstone. |
 | **Quicksand** | Look at sand within 12 blocks and left-click. After a short delay a zone with a 5-block radius slows enemies standing on sand and weakens their jumps. |
+| **SandBurial** (combo) | Left-click with DustVeil, then sneak with SandShield. Both collapse into a wave that damages, throws back and blinds enemies. |
 
 ### SandArmor
 
@@ -44,6 +45,8 @@ I have played a lot on bending servers, and Earthbending is my favorite element.
 
 The abilities belong to the Sand subelement of Earthbending, so a player needs Earthbending and Sand to use them. Bind an ability to a slot with `/bending bind <ability>`, for example `/bending bind SandArmor`. `/bending help <ability>` shows what each one does.
 
+**SandBurial** is a combo, so you do not bind it. Bind DustVeil and SandShield, stand on sand, left-click with DustVeil, then switch to SandShield and sneak while the wall is still up. `/bending help SandBurial` shows the steps in game. If players without OP cannot use it, give them the `bending.ability.SandBurial` permission.
+
 Cooldowns, durations, speeds and most other values can be changed in ProjectKorra's own `config.yml`, see [Configuration](#configuration).
 
 ## Configuration
@@ -58,6 +61,7 @@ On first start the addon writes its defaults into ProjectKorra's `plugins/Projec
 | **DustVeil** | `Cooldown` (8000), `Duration` (7000), `Durability` (140.0), `ProjectileDrain` (15.0), `WallWidth` (8.0), `WallHeight` (3.5), `WallCurve` (0.06), `ColumnSpacing` (0.8), `RowSpacing` (0.7), `CenterDistance` (3.0), `HitboxRadius` (0.8), `CollisionIntervalTicks` (2), `ParticleIntervalTicks` (1), `ParticleSize` (2.0), `ProjectileSlowFactor` (0.05), `ProjectileFallSpeed` (-0.15), `BlindnessTicks` (30), `BlindnessAmplifier` (0), `SlownessTicks` (30), `SlownessAmplifier` (1) |
 | **DuneDrift** | `Cooldown` (6000), `Duration` (6000), `SurfSpeed` (0.5), `DashForce` (2.1), `HoverHeight` (0.5), `OffSandTicks` (6), `RequireSneak` (false), `DashMinVertical` (0.32), `DashTicks` (8), `RayStartOffset` (0.6), `RayLength` (3.6), `MaxStepUp` (1.1), `SandReach` (1.6), `TrailLifetimeTicks` (12), `MaxTrailBlocks` (28), `DashTrailPerTick` (3), `SurfTrailPerTick` (2) |
 | **Quicksand** | `Cooldown` (10000), `Duration` (5000), `Warmup` (500), `Radius` (5.0), `Range` (12.0), `JumpMultiplier` (0.5), `SlownessAmplifier` (1) |
+| **SandBurial** | `Cooldown` (15000), `Radius` (6.0), `ExpandSpeed` (0.6), `Damage` (2.0), `Knockback` (1.2), `Knockup` (0.4), `BlindnessTicks` (40) |
 
 SandShield pushes away every living entity (players and mobs) and deflects arrows and other projectiles. It also takes part in ProjectKorra's collision system, so enemy bending attacks such as FireBlast, EarthBlast or AirSwipe are stopped by the dome or disc. Each hit drains `AbilityDrain` from `AbilityDurability`, and the shield breaks when it reaches 0.
 
@@ -119,4 +123,4 @@ The jar will be in `build/libs/`.
 
 ## License
 
-Copyright (C) 2026 aschentar. Released under the GNU Lesser General Public License v2.1, see [LICENSE](LICENSE).
+Copyright (C) 2026 aschentar. Released under the GNU Lesser General Public License v2.1, see [LICENSE](LICENSE).git add -A
