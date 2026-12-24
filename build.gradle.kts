@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "me.aschentar"
-version = "1.0.0-beta.2"
+version = "1.0.0-beta.3"
 description = "Sand defense addon for ProjectKorra"
 
 repositories {

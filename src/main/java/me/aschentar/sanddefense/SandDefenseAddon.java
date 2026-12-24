@@ -1,5 +1,6 @@
 package me.aschentar.sanddefense;
 
+import com.projectkorra.projectkorra.ability.AddonAbility;
 import com.projectkorra.projectkorra.ability.CoreAbility;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -13,6 +14,13 @@ public final class SandDefenseAddon extends JavaPlugin {
 
         SandConfig.defineSharedDefaults();
         CoreAbility.registerPluginAbilities(this, "me.aschentar.sanddefense.abilities");
+
+        for (CoreAbility ability : CoreAbility.getAbilities()) {
+            if (ability instanceof AddonAbility addon && ability.getClass().getClassLoader() == getClassLoader()) {
+                addon.load();
+            }
+        }
+
         getServer().getPluginManager().registerEvents(new SandDefenseListener(), this);
 
         getLogger().info("SandDefense addon has been enabled.");

@@ -1,6 +1,6 @@
 # SandDefense
 
-An addon for [ProjectKorra](https://projectkorra.com) that adds four defensive and movement abilities for Sandbenders.
+An addon for [ProjectKorra](https://projectkorra.com) that adds five defensive, control and movement abilities for Sandbenders.
 
 [![Status: Beta](https://img.shields.io/badge/status-beta-yellow.svg)](#known-issues)
 [![License: LGPL v2.1](https://img.shields.io/badge/license-LGPL--2.1-blue.svg)](LICENSE)
@@ -18,6 +18,7 @@ I have played a lot on bending servers, and Earthbending is my favorite element.
 | **SandShield** | Hold sneak to raise a dome of sand. It pushes away every living entity, deflects arrows and other projectiles, and stops enemy bending attacks such as FireBlast, EarthBlast or AirSwipe. Left-click to throw a disc that does the same in front of you. The shield has limited durability and breaks when it runs out. |
 | **DustVeil** | Left-click to raise a curved wall of dust. Projectiles lose speed when they cross it, and entities that walk through get blindness and slowness. |
 | **DuneDrift** | Left-click on sand to dash. Sneak to start or stop surfing across sand, red sand and sandstone. |
+| **Quicksand** | Look at sand within 12 blocks and left-click. After a short delay a zone with a 5-block radius slows enemies standing on sand and weakens their jumps. |
 
 ### SandArmor
 
@@ -56,6 +57,7 @@ On first start the addon writes its defaults into ProjectKorra's `plugins/Projec
 | **SandShield** | `Cooldown` (7500), `DomeDuration` (6000), `DiscDuration` (1600), `DomeRadius` (2.8), `DiscRadius` (1.8), `DiscDistance` (1.4), `Damage` (1.0), `DamageIntervalMillis` (800), `Knockback` (0.42), `KnockbackVertical` (0.18), `DiscKnockbackMultiplier` (1.3), `DiscKnockbackVertical` (0.2), `EarthSourceRange` (3.0), `BlindnessTicks` (45), `BlindnessAmplifier` (0), `SlownessTicks` (45), `SlownessAmplifier` (1), `CasterSlowTicks` (10), `CasterSlowAmplifier` (1), `DeflectProjectiles` (true; false removes arrows instead), `ProjectileMinSpeed` (0.6), `BlockAbilities` (true), `AbilityDurability` (100.0), `AbilityDrain` (20.0; 0 = unlimited), `RotationSpeed` (18.0), `ParticleIntervalTicks` (1), `SwirlColor.Red/Green/Blue` (235/215/160) |
 | **DustVeil** | `Cooldown` (8000), `Duration` (7000), `Durability` (140.0), `ProjectileDrain` (15.0), `WallWidth` (8.0), `WallHeight` (3.5), `WallCurve` (0.06), `ColumnSpacing` (0.8), `RowSpacing` (0.7), `CenterDistance` (3.0), `HitboxRadius` (0.8), `CollisionIntervalTicks` (2), `ParticleIntervalTicks` (1), `ParticleSize` (2.0), `ProjectileSlowFactor` (0.05), `ProjectileFallSpeed` (-0.15), `BlindnessTicks` (30), `BlindnessAmplifier` (0), `SlownessTicks` (30), `SlownessAmplifier` (1) |
 | **DuneDrift** | `Cooldown` (6000), `Duration` (6000), `SurfSpeed` (0.5), `DashForce` (2.1), `HoverHeight` (0.5), `OffSandTicks` (6), `RequireSneak` (false), `DashMinVertical` (0.32), `DashTicks` (8), `RayStartOffset` (0.6), `RayLength` (3.6), `MaxStepUp` (1.1), `SandReach` (1.6), `TrailLifetimeTicks` (12), `MaxTrailBlocks` (28), `DashTrailPerTick` (3), `SurfTrailPerTick` (2) |
+| **Quicksand** | `Cooldown` (10000), `Duration` (5000), `Warmup` (500), `Radius` (5.0), `Range` (12.0), `JumpMultiplier` (0.5), `SlownessAmplifier` (1) |
 
 SandShield pushes away every living entity (players and mobs) and deflects arrows and other projectiles. It also takes part in ProjectKorra's collision system, so enemy bending attacks such as FireBlast, EarthBlast or AirSwipe are stopped by the dome or disc. Each hit drains `AbilityDrain` from `AbilityDurability`, and the shield breaks when it reaches 0.
 
@@ -72,7 +74,7 @@ Which blocks count as sand or earth is decided by ProjectKorra, not by this addo
 
 1. Make sure ProjectKorra is installed and working.
 2. Download the jar from the [Releases](https://github.com/aschentar/SandDefense/releases) page.
-3. Put it in your server's `plugins/ProjectKorra/Abilities/` folder.
+3. Put it in your server's `plugins/` folder (not `plugins/ProjectKorra/Abilities/`).
 4. Restart the server (do not use `/reload`).
 
 When updating, delete the old jar first, then add the new one.
@@ -87,6 +89,7 @@ Abilities:
   SandShield: "Raise a dome of sand that pushes enemies away and stops arrows and enemy bending attacks."
   DustVeil: "Raise a curved wall of dust that slows projectiles and blinds enemies who cross it."
   DuneDrift: "Dash across the sand and surf the dunes."
+  Quicksand: "Loosen the sand to slow your enemies and weaken their jumps."
 ```
 
 Then reload BendingGUI with `/gui reload`, in game or from the console.

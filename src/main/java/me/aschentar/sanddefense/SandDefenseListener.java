@@ -5,6 +5,7 @@ import com.projectkorra.projectkorra.ability.SandAbility;
 import com.projectkorra.projectkorra.event.PlayerSwingEvent;
 import me.aschentar.sanddefense.abilities.DuneDrift;
 import me.aschentar.sanddefense.abilities.DustVeil;
+import me.aschentar.sanddefense.abilities.Quicksand;
 import me.aschentar.sanddefense.abilities.SandArmor;
 import me.aschentar.sanddefense.abilities.SandShield;
 import org.bukkit.block.Block;
@@ -49,8 +50,6 @@ public final class SandDefenseListener implements Listener {
         }
     }
 
-    // PlayerSwingEvent приходит от ProjectKorra уже после всех его проверок
-    // (блудбендинг, chi-block, паралич, открытие инвентарей и т.д.).
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onPlayerSwing(PlayerSwingEvent event) {
         Player player = event.getPlayer();
@@ -70,6 +69,8 @@ public final class SandDefenseListener implements Listener {
             new DuneDrift(player, true);
         } else if ("DustVeil".equalsIgnoreCase(boundAbility)) {
             new DustVeil(player);
+        } else if ("Quicksand".equalsIgnoreCase(boundAbility)) {
+            new Quicksand(player);
         }
     }
 }
