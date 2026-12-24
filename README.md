@@ -1,6 +1,6 @@
 # SandDefense
 
-An addon for [ProjectKorra](https://projectkorra.com) that adds five defensive, control and movement abilities and one combo for Sandbenders.
+An addon for [ProjectKorra](https://projectkorra.com) that adds seven defensive, control and movement abilities and one combo for Sandbenders.
 
 [![Status: Beta](https://img.shields.io/badge/status-beta-yellow.svg)](#known-issues)
 [![License: LGPL v2.1](https://img.shields.io/badge/license-LGPL--2.1-blue.svg)](LICENSE)
@@ -19,6 +19,8 @@ I have played a lot on bending servers, and Earthbending is my favorite element.
 | **DustVeil** | Left-click to raise a curved wall of dust. Projectiles lose speed when they cross it, and entities that walk through get blindness and slowness. |
 | **DuneDrift** | Left-click on sand to dash. Sneak to start or stop surfing across sand, red sand and sandstone. |
 | **Quicksand** | Look at sand within 12 blocks and left-click. After a short delay a zone with a 5-block radius slows enemies standing on sand and weakens their jumps. |
+| **SandGrip** | Look at an enemy standing on sand and left-click. A hand of sand holds them for a moment and drags them towards you. |
+| **SandStep** | Stand on sand, look at sand within 15 blocks and sneak. You crumble into sand, turn invisible to other players and reappear at that spot after a short delay. An unbroken walkable stretch of sand must lead there. |
 | **SandBurial** (combo) | Left-click with DustVeil, then sneak with SandShield. Both collapse into a wave that damages, throws back and blinds enemies. |
 
 ### SandArmor
@@ -61,7 +63,9 @@ On first start the addon writes its defaults into ProjectKorra's `plugins/Projec
 | **DustVeil** | `Cooldown` (8000), `Duration` (7000), `Durability` (140.0), `ProjectileDrain` (15.0), `WallWidth` (8.0), `WallHeight` (3.5), `WallCurve` (0.06), `ColumnSpacing` (0.8), `RowSpacing` (0.7), `CenterDistance` (3.0), `HitboxRadius` (0.8), `CollisionIntervalTicks` (2), `ParticleIntervalTicks` (1), `ParticleSize` (2.0), `ProjectileSlowFactor` (0.05), `ProjectileFallSpeed` (-0.15), `BlindnessTicks` (30), `BlindnessAmplifier` (0), `SlownessTicks` (30), `SlownessAmplifier` (1) |
 | **DuneDrift** | `Cooldown` (6000), `Duration` (6000), `SurfSpeed` (0.5), `DashForce` (2.1), `HoverHeight` (0.5), `OffSandTicks` (6), `RequireSneak` (false), `DashMinVertical` (0.32), `DashTicks` (8), `RayStartOffset` (0.6), `RayLength` (3.6), `MaxStepUp` (1.1), `SandReach` (1.6), `TrailLifetimeTicks` (12), `MaxTrailBlocks` (28), `DashTrailPerTick` (3), `SurfTrailPerTick` (2) |
 | **Quicksand** | `Cooldown` (10000), `Duration` (5000), `Warmup` (500), `Radius` (5.0), `Range` (12.0), `JumpMultiplier` (0.5), `SlownessAmplifier` (1) |
-| **SandBurial** | `Cooldown` (15000), `Radius` (6.0), `ExpandSpeed` (0.6), `Damage` (2.0), `Knockback` (1.2), `Knockup` (0.4), `BlindnessTicks` (40) |
+| **SandGrip** | `Cooldown` (9000), `Range` (14.0), `Damage` (1.0), `HoldTime` (500), `PullStrength` (1.4), `PullLift` (0.35), `HitPetsAndVillagers` (true) |
+| **SandStep** | `Cooldown` (8000), `Range` (15.0), `Delay` (500) |
+| **SandBurial** | `Cooldown` (15000), `Radius` (6.0), `ExpandSpeed` (0.6), `Damage` (2.0), `Knockback` (1.2), `Knockup` (0.4), `BlindnessTicks` (40), `HitPetsAndVillagers` (true) |
 
 SandShield pushes away every living entity (players and mobs) and deflects arrows and other projectiles. It also takes part in ProjectKorra's collision system, so enemy bending attacks such as FireBlast, EarthBlast or AirSwipe are stopped by the dome or disc. Each hit drains `AbilityDrain` from `AbilityDurability`, and the shield breaks when it reaches 0.
 
@@ -94,6 +98,8 @@ Abilities:
   DustVeil: "Raise a curved wall of dust that slows projectiles and blinds enemies who cross it."
   DuneDrift: "Dash across the sand and surf the dunes."
   Quicksand: "Loosen the sand to slow your enemies and weaken their jumps."
+  SandGrip: "Grab an enemy with a hand of sand and pull them closer."
+  SandStep: "Crumble into sand and reappear elsewhere on the same stretch of sand."
 ```
 
 Then reload BendingGUI with `/gui reload`, in game or from the console.
@@ -123,4 +129,4 @@ The jar will be in `build/libs/`.
 
 ## License
 
-Copyright (C) 2026 aschentar. Released under the GNU Lesser General Public License v2.1, see [LICENSE](LICENSE).git add -A
+Copyright (C) 2026 aschentar. Released under the GNU Lesser General Public License v2.1, see [LICENSE](LICENSE).

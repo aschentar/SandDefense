@@ -8,6 +8,7 @@ import com.projectkorra.projectkorra.configuration.ConfigManager;
 import com.projectkorra.projectkorra.region.RegionProtection;
 import me.aschentar.sanddefense.SandConfig;
 import me.aschentar.sanddefense.SandDefenseAddon;
+import org.bukkit.FluidCollisionMode;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -26,6 +27,7 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.util.Vector;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -180,7 +182,15 @@ public final class Quicksand extends SandAbility implements AddonAbility {
             return false;
         }
 
-        return !RegionProtection.isRegionProtected(player, location, this);
+        return !isBehindWall(living) && !RegionProtection.isRegionProtected(player, location, this);
+    }
+
+    private boolean isBehindWall(LivingEntity living) {
+        Location from = this.center.clone().add(0, 0.5, 0);
+        Vector path = living.getEyeLocation().toVector().subtract(from.toVector());
+        double distance = path.length();
+        return distance > 0.001 && from.getWorld().rayTraceBlocks(from, path.normalize(), distance,
+                FluidCollisionMode.NEVER, true) != null;
     }
 
     private void slow(LivingEntity living) {

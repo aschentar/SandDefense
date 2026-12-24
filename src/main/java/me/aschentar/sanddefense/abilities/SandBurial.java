@@ -13,15 +13,18 @@ import com.projectkorra.projectkorra.util.ClickType;
 import com.projectkorra.projectkorra.util.DamageHandler;
 import me.aschentar.sanddefense.SandConfig;
 import me.aschentar.sanddefense.SandDefenseAddon;
+import org.bukkit.FluidCollisionMode;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
+import org.bukkit.entity.AbstractVillager;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Tameable;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
@@ -54,6 +57,7 @@ public final class SandBurial extends SandAbility implements AddonAbility, Combo
 
     private double expandSpeed;
     private int blindnessTicks;
+    private boolean hitPetsAndVillagers;
 
     private Location center;
     private double currentRadius = 1.0;
@@ -102,6 +106,7 @@ public final class SandBurial extends SandAbility implements AddonAbility, Combo
         this.knockback = config.getDouble("Knockback");
         this.knockup = config.getDouble("Knockup");
         this.blindnessTicks = config.getInt("BlindnessTicks");
+        this.hitPetsAndVillagers = config.getBoolean("HitPetsAndVillagers");
         this.dustOptions = new Particle.DustOptions(SandConfig.dustColor(), 2.0f);
     }
 
@@ -162,6 +167,11 @@ public final class SandBurial extends SandAbility implements AddonAbility, Combo
             return false;
         }
 
+        if (!this.hitPetsAndVillagers && (living instanceof AbstractVillager
+                || living instanceof Tameable pet && pet.isTamed())) {
+            return false;
+        }
+
         if (living instanceof Player target) {
             GameMode mode = target.getGameMode();
             if (mode == GameMode.CREATIVE || mode == GameMode.SPECTATOR || Commands.invincible.contains(target.getName())) {
@@ -173,7 +183,16 @@ public final class SandBurial extends SandAbility implements AddonAbility, Combo
         double dx = location.getX() - this.center.getX();
         double dz = location.getZ() - this.center.getZ();
         return dx * dx + dz * dz <= this.currentRadius * this.currentRadius
+                && !isBehindWall(living)
                 && !RegionProtection.isRegionProtected(player, location, this);
+    }
+
+    private boolean isBehindWall(LivingEntity living) {
+        Location from = this.center.clone().add(0, 1.0, 0);
+        Vector path = living.getEyeLocation().toVector().subtract(from.toVector());
+        double distance = path.length();
+        return distance > 0.001 && from.getWorld().rayTraceBlocks(from, path.normalize(), distance,
+                FluidCollisionMode.NEVER, true) != null;
     }
 
     @Override
@@ -252,9 +271,10 @@ public final class SandBurial extends SandAbility implements AddonAbility, Combo
         config.define("Radius", 6.0);
         config.define("ExpandSpeed", 0.6);
         config.define("Damage", 2.0);
-        config.define("Knockback", 0.9);
+        config.define("Knockback", 1.2);
         config.define("Knockup", 0.4);
         config.define("BlindnessTicks", 40);
+        config.define("HitPetsAndVillagers", true);
         config.save();
 
         ConfigManager.languageConfig.get().addDefault("ExtraAbilities.SandBurial.Description", DESCRIPTION);
