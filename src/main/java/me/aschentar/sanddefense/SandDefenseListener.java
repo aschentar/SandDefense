@@ -9,6 +9,7 @@ import me.aschentar.sanddefense.abilities.Quicksand;
 import me.aschentar.sanddefense.abilities.SandArmor;
 import me.aschentar.sanddefense.abilities.SandGrip;
 import me.aschentar.sanddefense.abilities.SandShield;
+import me.aschentar.sanddefense.abilities.SandSpike;
 import me.aschentar.sanddefense.abilities.SandStep;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
@@ -51,6 +52,8 @@ public final class SandDefenseListener implements Listener {
             new DuneDrift(player, false);
         } else if ("SandStep".equalsIgnoreCase(boundAbility)) {
             new SandStep(player);
+        } else if ("SandSpike".equalsIgnoreCase(boundAbility)) {
+            new SandSpike(player);
         }
     }
 
@@ -77,6 +80,8 @@ public final class SandDefenseListener implements Listener {
             new Quicksand(player);
         } else if ("SandGrip".equalsIgnoreCase(boundAbility)) {
             new SandGrip(player);
+        } else if ("SandSpike".equalsIgnoreCase(boundAbility)) {
+            SandSpike.launch(player);
         }
     }
 }
